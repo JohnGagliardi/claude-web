@@ -22,8 +22,10 @@ function FolderPicker(props: { start: string; onCancel: () => void; onPick: (pat
       <div className="browse-path mono small">{result?.path ?? path}</div>
       <div className="browse-list">
         {error && <div className="muted small pad">{error}</div>}
-        {!error && result?.parent && (
-          <button className="browse-entry" onClick={() => setPath(result.parent!)}>
+        {/* On error `result` is stale or null, so the "up" target comes from
+            the path string itself — otherwise a dead folder leaves no way out. */}
+        {(error ? path !== "/" : !!result?.parent) && (
+          <button className="browse-entry" onClick={() => setPath(error ? path.replace(/\/[^/]*\/?$/, "") || "/" : result!.parent!)}>
             <FolderIcon /> ..
           </button>
         )}

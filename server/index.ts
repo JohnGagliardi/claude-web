@@ -224,7 +224,9 @@ async function sessionList() {
   const state = getState();
   const infos = await listSessions({ limit: 300, includeProgrammatic: true });
   const sessions = infos.map((i) => ({ ...i, ...state.sessions[i.sessionId] }));
-  const projects = [...new Set([...state.projects, ...infos.map((i) => i.cwd).filter((c): c is string => !!c)])];
+  const projects = [...new Set([...state.projects, ...infos.map((i) => i.cwd).filter((c): c is string => !!c)])].filter((p) =>
+    fs.existsSync(p),
+  );
   return { sessions, projects, groups: state.groups };
 }
 
