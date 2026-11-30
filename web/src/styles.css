@@ -393,6 +393,7 @@ pre { white-space: pre-wrap; word-break: break-word; margin: 0; font-family: var
 .code { font-size: 12px; white-space: pre; overflow-x: auto; background: var(--card); padding: 6px 0; }
 .code .ln { display: inline-block; width: 4.5em; padding-right: 1em; text-align: right; color: var(--muted); user-select: none; }
 .code .hl { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.file-md { padding: 14px 16px; overflow-y: auto; }
 .git-pane { padding: 12px; display: flex; flex-direction: column; gap: 16px; }
 .git-pane section { display: flex; flex-direction: column; gap: 6px; }
 .kv { display: flex; gap: 10px; align-items: baseline; }

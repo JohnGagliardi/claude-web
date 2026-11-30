@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, q, type FileDiff, type PreviewInfo, type PrStatus, type RepoInfo, type TerminalInfo } from "../api";
 import { TerminalPane } from "./TerminalPane";
 import { PreviewPane } from "./PreviewPane";
+import { Markdown } from "./Markdown";
 
 
 export type OpenFile = { path: string; line?: number };
@@ -82,19 +83,23 @@ function FileView({ cwd, file }: { cwd: string; file?: OpenFile }) {
   const [data, setData] = useState<FileData | null>(null);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
+  // Jumping to a specific line only makes sense against the raw text, so a
+  // line-targeted open starts raw even for a markdown file.
+  const [raw, setRaw] = useState(!!file?.line);
   const target = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!file) return;
     let alive = true;
     setData(null);
+    setRaw(!!file.line);
     api<FileData>(`/git/file${q({ cwd, path: file.path })}`)
       .then((d) => alive && (setData(d), setError("")))
       .catch((e) => alive && setError(e.message));
     return () => void (alive = false);
-  }, [cwd, file?.path, reload]);
+  }, [cwd, file?.path, file?.line, reload]);
 
-  useEffect(() => target.current?.scrollIntoView({ block: "center" }), [data, file?.line]);
+  useEffect(() => target.current?.scrollIntoView({ block: "center" }), [data, file?.line, raw]);
 
   if (!file) return <div className="pane-empty">Click a file path in the chat or the diff to open it here.</div>;
   if (error) return <div className="pane-empty">{error}</div>;
@@ -117,17 +122,34 @@ function FileView({ cwd, file }: { cwd: string; file?: OpenFile }) {
         </button>
       </div>
     );
+  const isMd = /\.(md|markdown)$/i.test(file.path);
   return (
     <div className="file-pane">
-      <div className="pane-bar mono small">{data.path}</div>
-      <pre className="code">
-        {data.content.split("\n").map((l, i) => (
-          <div key={i} ref={i + 1 === file.line ? target : undefined} className={i + 1 === file.line ? "hl" : ""}>
-            <span className="ln">{i + 1}</span>
-            {l || " "}
-          </div>
-        ))}
-      </pre>
+      <div className="pane-bar mono small">
+        {data.path}
+        {isMd && (
+          <>
+            <span className="spacer" />
+            <button className="link small" onClick={() => setRaw((r) => !r)}>
+              {raw ? "Rendered" : "Raw"}
+            </button>
+          </>
+        )}
+      </div>
+      {isMd && !raw ? (
+        <div className="file-md">
+          <Markdown text={data.content} />
+        </div>
+      ) : (
+        <pre className="code">
+          {data.content.split("\n").map((l, i) => (
+            <div key={i} ref={i + 1 === file.line ? target : undefined} className={i + 1 === file.line ? "hl" : ""}>
+              <span className="ln">{i + 1}</span>
+              {l || " "}
+            </div>
+          ))}
+        </pre>
+      )}
       {data.truncated && <div className="muted small">File truncated at 2 MB.</div>}
     </div>
   );
