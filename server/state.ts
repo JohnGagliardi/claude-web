@@ -68,7 +68,10 @@ export function updateState(fn: (s: AppState) => void): AppState {
 
 export function updateSessionMeta(sessionId: string, patch: Partial<SessionMeta>) {
   return updateState((s) => {
-    s.sessions[sessionId] = { ...s.sessions[sessionId], ...patch };
+    const merged: Record<string, unknown> = { ...s.sessions[sessionId], ...patch };
+    // null clears a field (e.g. unassigning a session's group) rather than storing it literally.
+    for (const [k, v] of Object.entries(patch)) if (v === null) delete merged[k];
+    s.sessions[sessionId] = merged as SessionMeta;
   });
 }
 

@@ -118,6 +118,12 @@ pre { white-space: pre-wrap; word-break: break-word; margin: 0; font-family: var
 .group-head .chev { font-size: 10px; transition: transform 0.15s; }
 .group-head .chev.closed { transform: rotate(-90deg); }
 .group-head .count { margin-left: auto; font-size: 11px; color: var(--muted); }
+.group-row { display: flex; align-items: center; }
+.group-row .group-head { flex: 1; }
+.group-row .actions { display: none; gap: 0; padding-right: 4px; }
+.group-row:hover .actions { display: flex; }
+.group-row .actions button { padding: 0 5px; border: none; background: none; color: var(--muted); font-size: 11px; }
+.group-row .actions button:hover { color: var(--text); }
 .session {
   display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; cursor: pointer;
   font-size: 13.5px; color: var(--text-2);
@@ -292,6 +298,7 @@ pre { white-space: pre-wrap; word-break: break-word; margin: 0; font-family: var
   box-shadow: var(--shadow); padding: 4px; min-width: 170px; display: flex; flex-direction: column; gap: 1px;
 }
 .ctx-menu button { display: block; width: 100%; text-align: left; border: none; border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+.ctx-menu .ctx-sep { height: 1px; background: var(--border); margin: 4px 6px; }
 .ctx-menu button.danger { color: var(--err); }
 
 .toast {

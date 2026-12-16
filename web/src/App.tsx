@@ -277,6 +277,7 @@ export function App() {
         // as an MCP-started side session.
         sessions={boot.sessions}
         live={boot.live}
+        groups={boot.groups}
         selected={panes}
         pendingTitles={pendingTitles}
         onNew={() => {
@@ -290,6 +291,11 @@ export function App() {
           if (confirm(`Permanently delete "${s.customTitle || s.summary}"? This removes the transcript file.`))
             void api(`/sessions/${s.sessionId}?dir=${encodeURIComponent(s.cwd ?? "")}`, { method: "DELETE" }).catch((e) => setToast(e.message));
         }}
+        onGroupCreate={(name) => void api("/groups", { json: { name } }).catch((e) => setToast(e.message))}
+        onGroupRename={(oldName, name) =>
+          void api(`/groups/${encodeURIComponent(oldName)}/rename`, { json: { name } }).catch((e) => setToast(e.message))
+        }
+        onGroupDelete={(name) => void api(`/groups/${encodeURIComponent(name)}`, { method: "DELETE" }).catch((e) => setToast(e.message))}
       />
       )}
       {newSessionOpen && (

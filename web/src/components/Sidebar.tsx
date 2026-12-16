@@ -29,6 +29,7 @@ export type SidebarItem = SessionInfo & {
 export function Sidebar(props: {
   sessions: SessionInfo[];
   live: LiveSummary[];
+  groups: string[];
   selected: { id?: string; sessionId?: string; liveKey?: string; cwd?: string; initialTitle?: string }[];
   onSplit: (s: SidebarItem) => void;
   footer?: React.ReactNode;
@@ -36,6 +37,9 @@ export function Sidebar(props: {
   onSelect: (s: SidebarItem) => void;
   onMeta: (s: SidebarItem, patch: Record<string, unknown>) => void;
   onDelete: (s: SidebarItem) => void;
+  onGroupCreate: (name: string) => void;
+  onGroupRename: (oldName: string, newName: string) => void;
+  onGroupDelete: (name: string) => void;
   // Title for a brand-new session that hasn't written its first transcript
   // entry yet, keyed by its live key — what the user typed in the New
   // session modal, before the SDK has a persisted summary to report.
@@ -44,16 +48,24 @@ export function Sidebar(props: {
   const [q, setQ] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; s: SidebarItem } | null>(null);
-  const [collapsed, setCollapsed] = useState<{ pinned: boolean; rest: boolean }>(() => ({
-    pinned: stored("sidebar.collapsed.pinned") === "1",
-    rest: stored("sidebar.collapsed.rest") === "1",
-  }));
-  const toggleGroup = (g: "pinned" | "rest") =>
+  // Keyed by section id ("pinned", "rest", or `group:<name>` for a custom
+  // group) so arbitrary custom groups can collapse/expand without the state
+  // shape needing to know their names up front.
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const isCollapsed = (key: string) => collapsed[key] ?? stored(`sidebar.collapsed.${key}`) === "1";
+  const toggleGroup = (key: string) =>
     setCollapsed((c) => {
-      const next = { ...c, [g]: !c[g] };
-      store(`sidebar.collapsed.${g}`, next[g] ? "1" : "");
+      const next = { ...c, [key]: !isCollapsed(key) };
+      store(`sidebar.collapsed.${key}`, next[key] ? "1" : "");
       return next;
     });
+
+  const promptForGroup = (s: SidebarItem) => {
+    const name = prompt("New group name")?.trim();
+    if (!name) return;
+    props.onGroupCreate(name);
+    props.onMeta(s, { group: name });
+  };
 
   useEffect(() => {
     if (!menu) return;
@@ -115,6 +127,13 @@ export function Sidebar(props: {
   const byRecency = (a: SidebarItem, b: SidebarItem) => b.lastModified - a.lastModified;
   const pinned = items.filter((s) => s.pinned).sort(byRecency);
   const rest = items.filter((s) => !s.pinned).sort(byRecency);
+  // Custom groups only apply to the non-pinned, non-archived bucket — pinning
+  // stays a cross-cutting "favorite" flag independent of which group a
+  // session is in. A session whose group was since deleted falls back here too.
+  const grouped = showArchived
+    ? []
+    : props.groups.map((name) => ({ name, list: rest.filter((s) => s.group === name) })).filter((g) => g.list.length);
+  const ungrouped = showArchived ? rest : rest.filter((s) => !s.group || !props.groups.includes(s.group));
   // Side sessions sit right under the session that started them.
   const nest = (list: SidebarItem[]) => {
     const ids = new Set(list.map((s) => s.sessionId));
@@ -202,26 +221,66 @@ Ctrl+click to open in split view · Right-click for options`}
         {pinned.length > 0 && (
           <div className="group">
             <button className="group-head" onClick={() => toggleGroup("pinned")}>
-              <span className={`chev ${collapsed.pinned ? "closed" : ""}`}>▾</span>
+              <span className={`chev ${isCollapsed("pinned") ? "closed" : ""}`}>▾</span>
               Pinned
               <span className="count">{pinned.length}</span>
             </button>
-            {!collapsed.pinned && nest(pinned).map(row)}
+            {!isCollapsed("pinned") && nest(pinned).map(row)}
           </div>
         )}
+        {grouped.map(({ name, list }) => (
+          <div className="group" key={`g:${name}`}>
+            <div className="group-row">
+              <button className="group-head" onClick={() => toggleGroup(`group:${name}`)}>
+                <span className={`chev ${isCollapsed(`group:${name}`) ? "closed" : ""}`}>▾</span>
+                {name}
+                <span className="count">{list.length}</span>
+              </button>
+              <span className="actions">
+                <button
+                  title="Rename group"
+                  onClick={() => {
+                    const t = prompt("Rename group", name)?.trim();
+                    if (t && t !== name) props.onGroupRename(name, t);
+                  }}
+                >
+                  ✎
+                </button>
+                <button
+                  title="Delete group"
+                  onClick={() => {
+                    if (confirm(`Delete group "${name}"? Its sessions aren't deleted, just ungrouped.`)) props.onGroupDelete(name);
+                  }}
+                >
+                  ✕
+                </button>
+              </span>
+            </div>
+            {!isCollapsed(`group:${name}`) && nest(list).map(row)}
+          </div>
+        ))}
         <div className="group">
           <button className="group-head" onClick={() => toggleGroup("rest")}>
-            <span className={`chev ${collapsed.rest ? "closed" : ""}`}>▾</span>
-            {showArchived ? "Archived" : "Sessions"}
-            <span className="count">{rest.length}</span>
+            <span className={`chev ${isCollapsed("rest") ? "closed" : ""}`}>▾</span>
+            {showArchived ? "Archived" : grouped.length ? "Ungrouped" : "Sessions"}
+            <span className="count">{ungrouped.length}</span>
           </button>
-          {!collapsed.rest && nest(rest).map(row)}
+          {!isCollapsed("rest") && nest(ungrouped).map(row)}
         </div>
         {items.length === 0 && <div className="muted pad">No sessions</div>}
       </div>
       <div className="sidebar-foot">
         <button className="link" onClick={() => setShowArchived(!showArchived)}>
           {showArchived ? "← Back to sessions" : "Archived (removed)"}
+        </button>
+        <button
+          className="link"
+          onClick={() => {
+            const name = prompt("New group name")?.trim();
+            if (name) props.onGroupCreate(name);
+          }}
+        >
+          + New group
         </button>
         {props.footer}
       </div>
@@ -246,6 +305,24 @@ Ctrl+click to open in split view · Right-click for options`}
               <button onClick={() => (props.onMeta(menu.s, { archived: !menu.s.archived }), setMenu(null))}>
                 {menu.s.archived ? "Restore to sessions" : "Remove from sessions"}
               </button>
+              {props.groups.length > 0 && <div className="ctx-sep" />}
+              {props.groups.map((g) => (
+                <button key={g} onClick={() => (props.onMeta(menu.s, { group: g }), setMenu(null))}>
+                  {menu.s.group === g ? "✓ " : ""}
+                  {g}
+                </button>
+              ))}
+              <button
+                onClick={() => {
+                  promptForGroup(menu.s);
+                  setMenu(null);
+                }}
+              >
+                + New group…
+              </button>
+              {menu.s.group && (
+                <button onClick={() => (props.onMeta(menu.s, { group: null }), setMenu(null))}>Remove from group</button>
+              )}
             </>
           )}
           {menu.s.sessionId && (

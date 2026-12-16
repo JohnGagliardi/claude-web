@@ -328,6 +328,47 @@ api.post(
   }),
 );
 
+api.post(
+  "/groups",
+  wrap(async (req, res) => {
+    const name = String(req.body?.name ?? "").trim();
+    if (!name) return res.status(400).json({ error: "Name required" });
+    updateState((s) => {
+      if (!s.groups.includes(name)) s.groups.push(name);
+    });
+    broadcast({ t: "sessions-changed" });
+    res.json({ name });
+  }),
+);
+
+api.post(
+  "/groups/:name/rename",
+  wrap(async (req, res) => {
+    const oldName = String(req.params.name);
+    const newName = String(req.body?.name ?? "").trim();
+    if (!newName) return res.status(400).json({ error: "Name required" });
+    updateState((s) => {
+      s.groups = s.groups.map((g) => (g === oldName ? newName : g));
+      for (const meta of Object.values(s.sessions)) if (meta.group === oldName) meta.group = newName;
+    });
+    broadcast({ t: "sessions-changed" });
+    res.json({ name: newName });
+  }),
+);
+
+api.delete(
+  "/groups/:name",
+  wrap(async (req, res) => {
+    const name = String(req.params.name);
+    updateState((s) => {
+      s.groups = s.groups.filter((g) => g !== name);
+      for (const meta of Object.values(s.sessions)) if (meta.group === name) delete meta.group;
+    });
+    broadcast({ t: "sessions-changed" });
+    res.json({ ok: true });
+  }),
+);
+
 // Folders under a path, for the New session modal's folder picker: the
 // browser can't hand the server a real filesystem path on its own.
 api.get("/browse", (req, res) => {
