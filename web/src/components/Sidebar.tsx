@@ -60,11 +60,17 @@ export function Sidebar(props: {
       return next;
     });
 
+  // Pinned and grouped are mutually exclusive placements — whichever the
+  // user did most recently wins, so assigning a group un-pins, and pinning
+  // clears any group.
+  const setGroup = (s: SidebarItem, group: string | null) => props.onMeta(s, { group, pinned: false });
+  const setPinned = (s: SidebarItem, pinned: boolean) => props.onMeta(s, pinned ? { pinned: true, group: null } : { pinned: false });
+
   const promptForGroup = (s: SidebarItem) => {
     const name = prompt("New group name")?.trim();
     if (!name) return;
     props.onGroupCreate(name);
-    props.onMeta(s, { group: name });
+    setGroup(s, name);
   };
 
   useEffect(() => {
@@ -182,7 +188,7 @@ Ctrl+click to open in split view · Right-click for options`}
           </button>
           {s.sessionId && (
             <>
-              <button title={s.pinned ? "Unpin" : "Pin"} onClick={() => props.onMeta(s, { pinned: !s.pinned })}>
+              <button title={s.pinned ? "Unpin" : "Pin"} onClick={() => setPinned(s, !s.pinned)}>
                 {s.pinned ? "★" : "☆"}
               </button>
               <button
@@ -290,7 +296,7 @@ Ctrl+click to open in split view · Right-click for options`}
           <button onClick={() => (props.onSplit(menu.s), setMenu(null))}>Open in split view</button>
           {menu.s.sessionId && (
             <>
-              <button onClick={() => (props.onMeta(menu.s, { pinned: !menu.s.pinned }), setMenu(null))}>
+              <button onClick={() => (setPinned(menu.s, !menu.s.pinned), setMenu(null))}>
                 {menu.s.pinned ? "Unpin" : "Pin"}
               </button>
               <button
@@ -307,7 +313,7 @@ Ctrl+click to open in split view · Right-click for options`}
               </button>
               {props.groups.length > 0 && <div className="ctx-sep" />}
               {props.groups.map((g) => (
-                <button key={g} onClick={() => (props.onMeta(menu.s, { group: g }), setMenu(null))}>
+                <button key={g} onClick={() => (setGroup(menu.s, g), setMenu(null))}>
                   {menu.s.group === g ? "✓ " : ""}
                   {g}
                 </button>
@@ -320,9 +326,7 @@ Ctrl+click to open in split view · Right-click for options`}
               >
                 + New group…
               </button>
-              {menu.s.group && (
-                <button onClick={() => (props.onMeta(menu.s, { group: null }), setMenu(null))}>Remove from group</button>
-              )}
+              {menu.s.group && <button onClick={() => (setGroup(menu.s, null), setMenu(null))}>Remove from group</button>}
             </>
           )}
           {menu.s.sessionId && (
